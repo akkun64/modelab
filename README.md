@@ -12,8 +12,9 @@ everywhere else.
 - **X11 and Wayland aware.** Detects the real session even when launched from
   a wrapper with a stripped environment (XWayland is not mistaken for X11).
 - **VESA timing calculations.** CVT, CVT reduced blanking (CVT-RB), CVT-RBv2
-  and GTF. CVT and CVT-RB match `libxcvt` bit for bit; manual modelines are
-  parsed and checked as well.
+  and GTF. CVT and CVT-RB match `libxcvt` 0.1.3+ bit for bit (older 0.1.2
+  builds use legacy horizontal-sync rounding); manual modelines are parsed
+  and checked as well.
 - **Test Mode with automatic revert.** A new mode is applied for 15 seconds
   and reverted automatically unless you click **Keep** (or press Enter).
 - **Persistent configurations.** X11 `xorg.conf.d` snippets, KDE display
@@ -237,8 +238,10 @@ python3 -m unittest discover -s tests
 
 It includes:
 
-- differential checks of CVT and CVT-RB against `libxcvt.so.0` when installed
-  (plus known reference modelines for CVT, CVT-RB, CVT-RBv2 and GTF);
+- differential checks of CVT and CVT-RB against `libxcvt.so.0` 0.1.3+ when
+  installed (older 0.1.2 builds are skipped; set `MODELAB_LIBXCVT` to test
+  against a specific library), plus known reference modelines for CVT,
+  CVT-RB, CVT-RBv2 and GTF;
 - EDID round-trips, checksums, DTD/DisplayID encoding, placement and
   overflow limits;
 - session/compositor detection (including XWayland and NVIDIA routing) and

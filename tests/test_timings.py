@@ -1,8 +1,11 @@
 """Timing engine tests.
 
 CVT and CVT-RB are compared against the system's libxcvt (the library
-behind cvt(1), KWin and Mutter) when it is installed.  GTF and CVT-RBv2
-are checked against reference modelines and their own invariants.
+behind cvt(1), KWin and Mutter) when libxcvt 0.1.3 or newer is installed;
+older 0.1.2 builds use legacy CVT rounding and are skipped.  Set
+MODELAB_LIBXCVT to compare against a specific libxcvt shared library.
+GTF and CVT-RBv2 are checked against reference modelines and their own
+invariants.
 """
 
 import ctypes
@@ -39,7 +42,8 @@ class _XcvtInfo(ctypes.Structure):
 
 
 def _load_xcvt():
-    name = ctypes.util.find_library("xcvt") or "libxcvt.so.0"
+    name = (os.environ.get("MODELAB_LIBXCVT")
+            or ctypes.util.find_library("xcvt") or "libxcvt.so.0")
     try:
         lib = ctypes.CDLL(name)
     except OSError:
@@ -74,6 +78,25 @@ class KnownTimingTests(unittest.TestCase):
         self.assertEqual(ml.vtotal, 1117)
         self.assertEqual(ml.htotal, 2080)
         self.assertEqual(ml.clock_khz, 164750)
+
+    def test_cvt_uses_libxcvt_013_rounding(self):
+        # libxcvt 0.1.3: horizontal sync width is 8% of htotal rounded down
+        # to a multiple of 8 (0.1.2 rounded the start edge up instead).
+        ml = timings.cvt(640, 480, 60)
+        self.assertEqual(ml.clock_khz, 23750)
+        self.assertEqual(_values(ml), (640, 656, 720, 800,
+                                       480, 483, 487, 500))
+        self.assertEqual(ml.flags, "-hsync +vsync")
+        # Low refresh rate clamps sync + back porch to vsync + 6 lines.
+        ml = timings.cvt(640, 480, 23.976)
+        self.assertEqual(ml.clock_khz, 9250)
+        self.assertEqual(_values(ml), (640, 656, 720, 800,
+                                       480, 483, 487, 493))
+        # Wide 4K mode: 8% of 5712 is 456.96, sync width becomes 456.
+        ml = timings.cvt(4096, 2160, 85)
+        self.assertEqual(ml.clock_khz, 1101500)
+        self.assertEqual(_values(ml), (4096, 4448, 4904, 5712,
+                                       2160, 2163, 2173, 2270))
 
     def test_cvt_1366_and_1360_both_use_fwxga_quirk(self):
         ml = timings.cvt(1366, 768, 60)
@@ -275,6 +298,11 @@ class LibxcvtTests(unittest.TestCase):
         lib = _load_xcvt()
         if lib is None:
             self.skipTest("libxcvt is not installed")
+        # 0.1.2 and earlier place the CVT horizontal sync start one 8-pixel
+        # step later than 0.1.3; ModeLab follows the corrected 0.1.3 output.
+        probe = lib.libxcvt_gen_mode_info(640, 480, 60, False, False)
+        if probe and probe.contents.hsync_start == 664:
+            self.skipTest("system libxcvt predates 0.1.3 CVT sync rounding")
         for reduced, fn in ((False, timings.cvt), (True, timings.cvt_rb)):
             label = "CVT-RB" if reduced else "CVT"
             for w, h in self.SIZES:

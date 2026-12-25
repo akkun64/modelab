@@ -155,7 +155,12 @@ class WaylandPreviewTests(unittest.TestCase):
 
     def test_edid_override_notes_systemd(self):
         env = make_env()
-        with mock.patch.object(preview.envdetect, "drm_minor", return_value=1):
+        # Do not depend on a physical display being attached to the test host.
+        fake_edid = mock.Mock()
+        fake_edid.fits_dtd.return_value = False
+        with mock.patch.object(preview.envdetect, "drm_minor", return_value=1), \
+                mock.patch.object(preview.Edid, "from_connector",
+                                  return_value=fake_edid):
             text = preview.edid_override_notes(
                 env, "eDP-1", "2560x1440_120", self.ml_rb2,
                 reason="test reason", boot_method="systemd", installed=["DP-1"])

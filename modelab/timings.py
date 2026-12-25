@@ -15,10 +15,12 @@ Four timing formulas are implemented:
     around these timings, so they are often the right choice for one.
 
 The CVT and CVT-RB results deliberately follow the reference libxcvt
-implementation, because that is what ``cvt(1)``, KWin and Mutter use to
-generate timings too.  That includes its quirks: horizontal sync start
-is rounded *up* to the next 8-pixel boundary, widths are rounded down to
-a multiple of 8, and 1366x768 is special-cased back to 1366.
+0.1.3 implementation, because that is what ``cvt(1)``, KWin and Mutter
+use to generate timings too.  That includes its quirks: the horizontal
+sync width is 8% of the total width rounded down to a multiple of 8,
+widths are rounded down to a multiple of 8, and 1366x768 is
+special-cased back to 1366.  (libxcvt 0.1.2 used an older, slightly
+different horizontal-sync rounding and minimum back porch.)
 """
 
 from __future__ import annotations
@@ -225,7 +227,7 @@ def _vsync_width(width: int, height: int) -> int:
 
 
 # ---------------------------------------------------------------------------
-# CVT 1.1 (full blanking) - bit-compatible with libxcvt's float arithmetic
+# CVT 1.1 (full blanking) - bit-compatible with libxcvt 0.1.3 float arithmetic
 # ---------------------------------------------------------------------------
 
 def cvt(width: int, height: int, refresh: float) -> Modeline:
@@ -242,8 +244,8 @@ def cvt(width: int, height: int, refresh: float) -> Modeline:
             "refresh rate too high for CVT standard blanking; try CVT-RBv2")
 
     vsync_bp = int(CVT_MIN_VSYNC_BP_US / hperiod) + 1
-    if vsync_bp < vsync + CVT_MIN_V_PORCH:
-        vsync_bp = vsync + CVT_MIN_V_PORCH
+    if vsync_bp < vsync + CVT_MIN_V_BPORCH:
+        vsync_bp = vsync + CVT_MIN_V_BPORCH
     vtotal = height + vsync_bp + CVT_MIN_V_PORCH
 
     duty = _f32(CVT_C_PRIME - _f32(CVT_M_PRIME * hperiod) / 1000.0)
@@ -255,8 +257,9 @@ def cvt(width: int, height: int, refresh: float) -> Modeline:
     htotal = hdisp + hblank
 
     hsync_end = hdisp + hblank // 2
-    hsync_start = hsync_end - (htotal * CVT_HSYNC_PERCENT) // 100
-    hsync_start += H_GRANULARITY - hsync_start % H_GRANULARITY
+    hsync_w = (htotal * CVT_HSYNC_PERCENT) // 100
+    hsync_w -= hsync_w % H_GRANULARITY
+    hsync_start = hsync_end - hsync_w
 
     vsync_start = height + CVT_MIN_V_PORCH
     vsync_end = vsync_start + vsync
