@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "modelab"
+version = "1.0.0"
+description = "Custom display resolutions and refresh rates for Linux (X11 and Wayland)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [{name = "ModeLab contributors"}]
+keywords = ["display", "resolution", "refresh-rate", "edid", "modeline", "wayland", "x11"]
+classifiers = [
+    "Environment :: X11 Applications",
+    "Environment :: Wayland",
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Topic :: Desktop Environment",
+    "Topic :: System :: Hardware",
+]
+
+[project.scripts]
+modelab = "modelab.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["modelab*"]
